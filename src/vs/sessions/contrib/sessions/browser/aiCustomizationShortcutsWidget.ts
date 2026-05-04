@@ -16,7 +16,10 @@ import { HiddenItemStrategy, MenuWorkbenchToolBar } from '../../../../platform/a
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { Button } from '../../../../base/browser/ui/button/button.js';
-import { defaultButtonStyles } from '../../../../platform/theme/browser/defaultStyles.js';
+import { CountBadge } from '../../../../base/browser/ui/countBadge/countBadge.js';
+import { defaultButtonStyles, defaultCountBadgeStyles } from '../../../../platform/theme/browser/defaultStyles.js';
+import { KeyCode } from '../../../../base/common/keyCodes.js';
+import { StandardKeyboardEvent } from '../../../../base/browser/keyboardEvent.js';
 import { IMcpService } from '../../../../workbench/contrib/mcp/common/mcpTypes.js';
 import { IAICustomizationItemsModel } from '../../../../workbench/contrib/chat/browser/aiCustomization/aiCustomizationItemsModel.js';
 import { ICustomizationHarnessService } from '../../../../workbench/contrib/chat/common/customizationHarnessService.js';
@@ -36,7 +39,7 @@ export interface IAICustomizationShortcutsWidgetOptions {
 
 export class AICustomizationShortcutsWidget extends Disposable {
 
-	private _headerButton: Button | undefined;
+	private _header: HTMLElement | undefined;
 
 	constructor(
 		container: HTMLElement,
@@ -62,27 +65,33 @@ export class AICustomizationShortcutsWidget extends Disposable {
 			container.classList.add('collapsed');
 		}
 
-		// Header
+		// Header — entire row is clickable to toggle expansion (mirrors the
+		// standard VS Code view header behaviour). Layout is:
+		//   [chevron] [title]  [actions: home] [count badge]
+		const toggleCollapseLabel = localize('toggleCustomizationsCollapse', "Toggle Customizations Section");
 		const header = DOM.append(container, $('.ai-customization-header'));
 		header.classList.toggle('collapsed', isCollapsed);
+		header.tabIndex = 0;
+		header.setAttribute('role', 'button');
+		header.setAttribute('aria-label', localize('customizations', "Customizations"));
+		header.setAttribute('aria-expanded', String(!isCollapsed));
+		header.title = toggleCollapseLabel;
+		this._header = header;
 
-		const headerButtonContainer = DOM.append(header, $('.customization-link-button-container'));
-		const headerButton = this._register(new Button(headerButtonContainer, {
-			...defaultButtonStyles,
-			secondary: true,
-			title: false,
-			supportIcons: true,
-			buttonSecondaryBackground: 'transparent',
-			buttonSecondaryHoverBackground: undefined,
-			buttonSecondaryForeground: undefined,
-			buttonSecondaryBorder: undefined,
-		}));
-		headerButton.element.classList.add('customization-link-button', 'sidebar-action-button');
-		headerButton.element.setAttribute('aria-expanded', String(!isCollapsed));
-		headerButton.label = localize('customizations', "Customizations");
-		this._headerButton = headerButton;
+		// Chevron (left)
+		const chevron = DOM.append(header, $('.ai-customization-chevron'));
+		chevron.classList.add(...ThemeIcon.asClassNameArray(isCollapsed ? Codicon.chevronRight : Codicon.chevronDown));
 
+		// Title
+		const title = DOM.append(header, $('.ai-customization-title'));
+		title.textContent = localize('customizations', "Customizations");
+
+		// Actions container — clicks here are explicitly prevented from
+		// toggling the section, so the home action behaves like a standard
+		// view title action.
 		const headerActions = DOM.append(header, $('.ai-customization-header-actions'));
+		this._register(DOM.addDisposableListener(headerActions, DOM.EventType.CLICK, e => e.preventDefault()));
+
 		const openOverviewLabel = localize('openCustomizationsOverview', "Open Customizations Overview");
 		const openOverviewButton = this._register(new Button(headerActions, {
 			...defaultButtonStyles,
@@ -102,17 +111,9 @@ export class AICustomizationShortcutsWidget extends Disposable {
 			this._openWelcomePage();
 		}));
 
-		// Chevron at far right (outside the link button so it sits to the
-		// right of the home overview action). Clicking the chevron toggles
-		// collapse — same as clicking the header label.
-		const toggleCollapseLabel = localize('toggleCustomizationsCollapse', "Toggle Customizations Section");
-		const chevronContainer = DOM.append(header, $<HTMLButtonElement>('button.ai-customization-collapse-toggle'));
-		chevronContainer.type = 'button';
-		chevronContainer.setAttribute('aria-label', toggleCollapseLabel);
-		chevronContainer.title = toggleCollapseLabel;
-		const headerTotalCount = DOM.append(chevronContainer, $('span.ai-customization-header-total.hidden'));
-		const chevron = DOM.append(chevronContainer, $('.ai-customization-chevron'));
-		chevron.classList.add(...ThemeIcon.asClassNameArray(isCollapsed ? Codicon.chevronRight : Codicon.chevronDown));
+		// Count badge (after the title actions)
+		const headerCountContainer = DOM.append(header, $('.ai-customization-header-count.hidden'));
+		const headerCountBadge = this._register(new CountBadge(headerCountContainer, { count: 0 }, defaultCountBadgeStyles));
 
 		// Toolbar container
 		const toolbarContainer = DOM.append(container, $('.ai-customization-toolbar-content.sidebar-action-list'));
@@ -156,17 +157,17 @@ export class AICustomizationShortcutsWidget extends Disposable {
 		});
 		this._register(autorun(reader => {
 			const value = totalCount.read(reader);
-			headerTotalCount.classList.toggle('hidden', value === 0);
-			headerTotalCount.textContent = `${value}`;
+			headerCountContainer.classList.toggle('hidden', value === 0);
+			headerCountBadge.setCount(value);
 		}));
 
-		// Toggle collapse on header click
+		// Toggle collapse on header interactions
 		const transitionListener = this._register(new MutableDisposable());
 		const toggleCollapse = () => {
 			const collapsed = container.classList.toggle('collapsed');
 			header.classList.toggle('collapsed', collapsed);
 			this.storageService.store(CUSTOMIZATIONS_COLLAPSED_KEY, collapsed, StorageScope.PROFILE, StorageTarget.USER);
-			headerButton.element.setAttribute('aria-expanded', String(!collapsed));
+			header.setAttribute('aria-expanded', String(!collapsed));
 			chevron.classList.remove(...ThemeIcon.asClassNameArray(Codicon.chevronRight), ...ThemeIcon.asClassNameArray(Codicon.chevronDown));
 			chevron.classList.add(...ThemeIcon.asClassNameArray(collapsed ? Codicon.chevronRight : Codicon.chevronDown));
 
@@ -177,14 +178,30 @@ export class AICustomizationShortcutsWidget extends Disposable {
 			});
 		};
 
-		this._register(headerButton.onDidClick(() => toggleCollapse()));
-		this._register(Gesture.addTarget(chevronContainer));
+		// Whole header is clickable for toggle. Skip when the click was
+		// preventDefault'd by something inside the actions container so the
+		// home action doesn't double as a collapse toggle.
+		this._register(Gesture.addTarget(header));
 		for (const eventType of [DOM.EventType.CLICK, TouchEventType.Tap]) {
-			this._register(DOM.addDisposableListener(chevronContainer, eventType, e => {
-				DOM.EventHelper.stop(e, true);
-				toggleCollapse();
+			this._register(DOM.addDisposableListener(header, eventType, e => {
+				if (!e.defaultPrevented) {
+					toggleCollapse();
+				}
 			}));
 		}
+
+		// Keyboard support — Enter/Space toggles when focus is on the header.
+		this._register(DOM.addDisposableListener(header, DOM.EventType.KEY_DOWN, e => {
+			const event = new StandardKeyboardEvent(e);
+			if (event.target !== header) {
+				return;
+			}
+			if (event.keyCode === KeyCode.Enter || event.keyCode === KeyCode.Space) {
+				event.preventDefault();
+				event.stopPropagation();
+				toggleCollapse();
+			}
+		}));
 	}
 
 	private async _openWelcomePage(): Promise<void> {
@@ -196,6 +213,6 @@ export class AICustomizationShortcutsWidget extends Disposable {
 	}
 
 	focus(): void {
-		this._headerButton?.element.focus();
+		this._header?.focus();
 	}
 }
