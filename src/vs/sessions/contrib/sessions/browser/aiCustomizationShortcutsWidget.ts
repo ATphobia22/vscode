@@ -86,11 +86,14 @@ export class AICustomizationShortcutsWidget extends Disposable {
 		const title = DOM.append(header, $('.ai-customization-title'));
 		title.textContent = localize('customizations', "Customizations");
 
-		// Actions container — clicks here are explicitly prevented from
-		// toggling the section, so the home action behaves like a standard
-		// view title action.
+		// Actions container — clicks/taps here are explicitly prevented
+		// from toggling the section, so the home action behaves like a
+		// standard view title action.
 		const headerActions = DOM.append(header, $('.ai-customization-header-actions'));
-		this._register(DOM.addDisposableListener(headerActions, DOM.EventType.CLICK, e => e.preventDefault()));
+		this._register(Gesture.addTarget(headerActions));
+		for (const eventType of [DOM.EventType.CLICK, TouchEventType.Tap]) {
+			this._register(DOM.addDisposableListener(headerActions, eventType, e => e.preventDefault()));
+		}
 
 		const openOverviewLabel = localize('openCustomizationsOverview', "Open Customizations Overview");
 		const openOverviewButton = this._register(new Button(headerActions, {
