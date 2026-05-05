@@ -20,7 +20,6 @@ import { IUserDataProfilesMainService } from '../../userDataProfile/electron-mai
 import { IAnyWorkspaceIdentifier } from '../../workspace/common/workspace.js';
 import { IUriIdentityService } from '../../uriIdentity/common/uriIdentity.js';
 import { Schemas } from '../../../base/common/network.js';
-import { ICrossAppIPCService } from '../../crossAppIpc/electron-main/crossAppIpcService.js';
 
 //#region Storage Main Service (intent: make application, profile and workspace storage accessible to windows from main process)
 
@@ -96,7 +95,6 @@ export class StorageMainService extends Disposable implements IStorageMainServic
 		@ILifecycleMainService private readonly lifecycleMainService: ILifecycleMainService,
 		@IFileService private readonly fileService: IFileService,
 		@IUriIdentityService private readonly uriIdentityService: IUriIdentityService,
-		@ICrossAppIPCService private readonly crossAppIPCService: ICrossAppIPCService,
 	) {
 		super();
 
@@ -226,7 +224,7 @@ export class StorageMainService extends Disposable implements IStorageMainServic
 			this.logService.info(`StorageMainService: creating application shared storage with local application storage fallback`);
 		}
 
-		const applicationSharedStorage = new ApplicationSharedStorageMain(this.getStorageOptions(), sharedStorageFolderPath, fallbackStorage, this.logService, this.fileService, this.crossAppIPCService);
+		const applicationSharedStorage = new ApplicationSharedStorageMain(this.getStorageOptions(), sharedStorageFolderPath, fallbackStorage, this.logService, this.fileService);
 
 		this._register(Event.once(applicationSharedStorage.onDidCloseStorage)(() => {
 			this.logService.trace(`StorageMainService: closed application shared storage`);

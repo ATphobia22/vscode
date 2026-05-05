@@ -36,12 +36,6 @@ export interface ILaunchMainService {
 	start(args: NativeParsedArgs, userEnv: IProcessEnvironment): Promise<void>;
 
 	getMainProcessId(): Promise<number>;
-
-	/**
-	 * Fires when a second instance sends `--share-secrets-with-agents-app`.
-	 * Used for cross-app secret migration.
-	 */
-	readonly onDidRequestShareSecrets: Event<void>;
 }
 
 export class LaunchMainService implements ILaunchMainService {
@@ -61,14 +55,6 @@ export class LaunchMainService implements ILaunchMainService {
 
 	async start(args: NativeParsedArgs, userEnv: IProcessEnvironment): Promise<void> {
 		this.logService.trace('Received data from other instance: ', args, userEnv);
-
-		// Handle --share-secrets-with-agents-app from a second instance:
-		// trigger the secret sharing handshake without opening any window.
-		if (args['share-secrets-with-agents-app']) {
-			this.logService.info('Received --share-secrets-with-agents-app from second instance');
-			this._onDidRequestShareSecrets.fire();
-			return;
-		}
 
 		// macOS: Electron > 7.x changed its behaviour to not
 		// bring the application to the foreground when a window
