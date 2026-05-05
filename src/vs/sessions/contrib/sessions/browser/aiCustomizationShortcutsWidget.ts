@@ -73,7 +73,7 @@ export class AICustomizationShortcutsWidget extends Disposable {
 		header.classList.toggle('collapsed', isCollapsed);
 		header.tabIndex = 0;
 		header.setAttribute('role', 'button');
-		header.setAttribute('aria-label', localize('customizations', "Customizations"));
+		header.setAttribute('aria-label', toggleCollapseLabel);
 		header.setAttribute('aria-expanded', String(!isCollapsed));
 		header.title = toggleCollapseLabel;
 		this._header = header;
@@ -118,8 +118,11 @@ export class AICustomizationShortcutsWidget extends Disposable {
 		const headerCountContainer = DOM.append(header, $('.ai-customization-header-count.hidden'));
 		const headerCountBadge = this._register(new CountBadge(headerCountContainer, { count: 0 }, defaultCountBadgeStyles));
 
-		// Toolbar container
+		// Toolbar container — ARIA-controlled by the header for collapse state
+		const toolbarContentId = 'ai-customization-toolbar-content';
 		const toolbarContainer = DOM.append(container, $('.ai-customization-toolbar-content.sidebar-action-list'));
+		toolbarContainer.id = toolbarContentId;
+		header.setAttribute('aria-controls', toolbarContentId);
 
 		const toolbar = this._register(this.instantiationService.createInstance(MenuWorkbenchToolBar, toolbarContainer, Menus.SidebarCustomizations, {
 			hiddenItemStrategy: HiddenItemStrategy.NoHide,

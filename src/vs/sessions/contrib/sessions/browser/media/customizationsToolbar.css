@@ -134,6 +134,15 @@
 	display: none;
 }
 
+/* Per-item link button container (used by `CustomizationLinkViewItem`).
+ * Applies inside the toolbar rows so labels truncate properly when narrow.
+ */
+.ai-customization-toolbar .customization-link-button-container {
+	overflow: hidden;
+	min-width: 0;
+	flex: 1;
+}
+
 /* Per-item link button needs relative positioning for the right-aligned counts overlay */
 .ai-customization-toolbar .customization-link-button {
 	position: relative;
