@@ -1,0 +1,5 @@
+# @anthropic-ai/claude-agent-sdk ships native binaries for all platforms under
+# vendor/. Strip the off-platform ones — rcedit fails on non-PE .node files,
+# and the SDK selects the right binary at runtime via process.platform/arch.
+@anthropic-ai/claude-agent-sdk/vendor/*/*-darwin/**
+@anthropic-ai/claude-agent-sdk/vendor/*/*-linux/**

@@ -15,3 +15,9 @@
 @vscode/windows-registry/*.txt
 @vscode/windows-registry/package.json
 !@vscode/windows-registry/dist/index.d.ts
+
+# @anthropic-ai/claude-agent-sdk ships native binaries for all platforms under
+# vendor/. Strip the off-platform ones — the SDK selects the right binary at
+# runtime via process.platform/arch.
+@anthropic-ai/claude-agent-sdk/vendor/*/*-win32/**
+@anthropic-ai/claude-agent-sdk/vendor/*/*-linux/**
